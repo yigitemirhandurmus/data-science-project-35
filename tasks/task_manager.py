@@ -30,7 +30,10 @@ def load_mushroom_data():
     - X = data.data, y = data.target
     - fetch_openml otomatik cache'ler (~/scikit_learn_data) — internet tek sefer gerekir.
     """
-    pass
+    from sklearn.datasets import fetch_openml
+
+    data = fetch_openml('mushroom', version=1, as_frame=True)
+    return data.data, data.target
 
 
 # 2. Veriyi keşfet
@@ -56,7 +59,13 @@ def explore_data(X, y):
     - (y == 'p').sum() → zehirli sayısı
     - list(X.columns) → feature isimleri
     """
-    pass
+    return {
+        'n_samples': int(len(X)),
+        'n_features': int(X.shape[1]),
+        'edible_count': int((y == 'e').sum()),
+        'poisonous_count': int((y == 'p').sum()),
+        'feature_names': list(X.columns),
+    }
 
 
 # 3. Kategorik feature'ları one-hot encode et
@@ -76,7 +85,9 @@ def encode_features(X):
 
     İpucu: pd.get_dummies(X) — tüm kategorik sütunları otomatik one-hot yapar.
     """
-    pass
+    import pandas as pd
+
+    return pd.get_dummies(X, dtype=int)
 
 
 # 4. Hedefi encode et
@@ -96,7 +107,10 @@ def encode_target(y):
 
     İpucu: liste comprehension veya y.map({'p': 1, 'e': 0}).values
     """
-    pass
+    import numpy as np
+
+    mapping = {'p': 1, 'e': 0}
+    return np.array([mapping[val] for val in y], dtype=int)
 
 
 # 5. Train / test böl
@@ -117,7 +131,12 @@ def split_data(X, y):
 
     İpucu: from sklearn.model_selection import train_test_split
     """
-    pass
+    from sklearn.model_selection import train_test_split
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.3, stratify=y, random_state=42
+    )
+    return X_train, X_test, y_train, y_test
 
 
 # 6. Decision Tree eğit
@@ -138,7 +157,11 @@ def train_tree(X_train, y_train, max_depth=5):
     - model = DecisionTreeClassifier(max_depth=max_depth, random_state=42)
     - model.fit(X_train, y_train)
     """
-    pass
+    from sklearn.tree import DecisionTreeClassifier
+
+    model = DecisionTreeClassifier(max_depth=max_depth, random_state=42)
+    model.fit(X_train, y_train)
+    return model
 
 
 # 7. Modeli değerlendir
@@ -160,7 +183,22 @@ def evaluate_model(model, X_test, y_test):
       recall_score, f1_score, confusion_matrix
     - y_pred = model.predict(X_test)
     """
-    pass
+    from sklearn.metrics import (
+        accuracy_score,
+        confusion_matrix,
+        f1_score,
+        precision_score,
+        recall_score,
+    )
+
+    y_pred = model.predict(X_test)
+    return {
+        'accuracy': float(accuracy_score(y_test, y_pred)),
+        'precision': float(precision_score(y_test, y_pred)),
+        'recall': float(recall_score(y_test, y_pred)),
+        'f1': float(f1_score(y_test, y_pred)),
+        'confusion_matrix': confusion_matrix(y_test, y_pred),
+    }
 
 
 # 8. Feature importance
@@ -185,7 +223,9 @@ def get_feature_importances(model, feature_names, top_n=10):
     - zip(feature_names, importances) → eşleştir
     - sorted(..., key=lambda p: p[1], reverse=True)[:top_n]
     """
-    pass
+    importances = model.feature_importances_
+    paired = [(name, float(imp)) for name, imp in zip(feature_names, importances)]
+    return sorted(paired, key=lambda p: p[1], reverse=True)[:top_n]
 
 
 # 9. Ağacı çiz
@@ -210,7 +250,20 @@ def plot_decision_tree(model, feature_names, class_names, max_depth=3):
     - plot_tree(model, feature_names=..., class_names=..., max_depth=max_depth,
                 filled=True, rounded=True, ax=ax)
     """
-    pass
+    import matplotlib.pyplot as plt
+    from sklearn.tree import plot_tree
+
+    fig, ax = plt.subplots(figsize=(20, 10))
+    plot_tree(
+        model,
+        feature_names=list(feature_names),
+        class_names=list(class_names),
+        max_depth=max_depth,
+        filled=True,
+        rounded=True,
+        ax=ax,
+    )
+    return fig
 
 
 # 10. max_depth tuning
@@ -231,7 +284,14 @@ def tune_max_depth(X_train, X_test, y_train, y_test, depths):
 
     İpucu: her depth için train_tree çağır, sonra accuracy_score hesapla.
     """
-    pass
+    from sklearn.metrics import accuracy_score
+
+    results = {}
+    for depth in depths:
+        model = train_tree(X_train, y_train, max_depth=depth)
+        y_pred = model.predict(X_test)
+        results[depth] = float(accuracy_score(y_test, y_pred))
+    return results
 
 
 # 11. Tek mantar tahmini
@@ -253,7 +313,12 @@ def predict_mushroom(model, X_row):
     - pred = int(model.predict(X_row)[0])
     - label = 'zehirli' if pred == 1 else 'yenilebilir'
     """
-    pass
+    pred = int(model.predict(X_row)[0])
+    label = 'zehirli' if pred == 1 else 'yenilebilir'
+    return {
+        'prediction': pred,
+        'label': label,
+    }
 
 
 # 12. Logistic Regression ile kıyas
@@ -278,7 +343,17 @@ def compare_with_lr(X_train, X_test, y_train, y_test):
           LogisticRegression(max_iter=1000).fit(...)
     - ikisinde de accuracy_score(y_test, model.predict(X_test))
     """
-    pass
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import accuracy_score
+
+    dt_model = train_tree(X_train, y_train, max_depth=5)
+    lr_model = LogisticRegression(max_iter=1000)
+    lr_model.fit(X_train, y_train)
+
+    return {
+        'decision_tree': float(accuracy_score(y_test, dt_model.predict(X_test))),
+        'logistic_regression': float(accuracy_score(y_test, lr_model.predict(X_test))),
+    }
 
 
 # 13. Mükemmel (saf) yaprak sayısı — bonus
@@ -300,7 +375,13 @@ def count_perfect_splits(model):
     - saflık: tree.impurity[i] == 0.0
     - tree.node_count → toplam düğüm sayısı
     """
-    pass
+    tree = model.tree_
+    count = 0
+    for i in range(tree.node_count):
+        is_leaf = tree.children_left[i] == -1 and tree.children_right[i] == -1
+        if is_leaf and tree.impurity[i] == 0.0:
+            count += 1
+    return int(count)
 
 
 # 14. Tüm pipeline'ı uçtan uca çalıştır
@@ -327,7 +408,24 @@ def run_pipeline():
 
     İpucu: sample = X_test.iloc[[0]] (tek satır DataFrame olarak).
     """
-    pass
+    X, y = load_mushroom_data()
+    X_encoded = encode_features(X)
+    y_encoded = encode_target(y)
+    X_train, X_test, y_train, y_test = split_data(X_encoded, y_encoded)
+    model = train_tree(X_train, y_train, max_depth=5)
+    metrics = evaluate_model(model, X_test, y_test)
+    top_feature, top_importance = get_feature_importances(
+        model, X_encoded.columns
+    )[0]
+    sample_prediction = predict_mushroom(model, X_test.iloc[[0]])
+
+    return {
+        'n_samples': int(len(X)),
+        'test_accuracy': metrics['accuracy'],
+        'top_feature': top_feature,
+        'top_feature_importance': top_importance,
+        'sample_prediction': sample_prediction,
+    }
 
 
 if __name__ == "__main__":
@@ -338,3 +436,4 @@ if __name__ == "__main__":
     print(f"  En önemli feature  : {result['top_feature']}")
     print(f"  Önem skoru         : {result['top_feature_importance']:.3f}")
     print(f"  Örnek tahmin       : {result['sample_prediction']}")
+    
